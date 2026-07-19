@@ -5,11 +5,9 @@
   "main": "dist/server.js",
   "type": "module",
   "scripts": {
-    "build": "shx rm -rf dist && tsc",
-    "dev": "concurrently \"npm run dev:watch\" \"npm run dev:serve\"",
-    "dev:watch": "tsc --watch --preserveWatchOutput",
-    "dev:serve": "nodemon dist/app.ts",
-    "start": "node dist/app.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "dev": "tsx watch src/server.ts",
     "lint": "eslint . --fix",
     "format": "prettier --write .",
     "test": "vitest",
@@ -20,6 +18,7 @@
     "node": ">=22.0.0"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "^7.8.0",
     "@prisma/client": "^7.8.0",
     "cookie-parser": "^1.4.7",
     "cross-env": "^10.1.0",
@@ -34,13 +33,16 @@
     "jsonfile": "^6.2.1",
     "module-alias": "^2.3.4",
     "morgan": "^1.11.0",
-    "tspo": "^1.0.7"
+    "npm": "^12.0.1",
+    "tspo": "^1.0.7",
+    "tsx": "^4.23.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@swc/core": "^1.15.43",
     "@trivago/prettier-plugin-sort-imports": "^6.0.2",
     "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
     "@types/find": "^0.2.4",
     "@types/fs-extra": "^11.0.4",
     "@types/jsonfile": "^6.1.4",
@@ -64,6 +66,7 @@
     "shx": "^0.4.0",
     "supertest": "^7.2.2",
     "ts-node": "^10.9.2",
+    "tsc-alias": "^1.9.0",
     "tsconfig-paths": "^4.2.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.63.0",
