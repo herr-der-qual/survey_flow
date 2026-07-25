@@ -1,6 +1,6 @@
 import {Router} from 'express'
-import { HealthModel } from './health.model.js'
-import { HealthController } from './health.controller.js'
+import { HealthModel } from './health-model.js'
+import { HealthController } from './health-controller.js'
 import { asyncHandler} from "@/utils/async-handler.js";
 
 const healthService = new HealthModel()

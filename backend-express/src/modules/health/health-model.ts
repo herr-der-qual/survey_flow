@@ -5,7 +5,8 @@ export class HealthModel {
         try {
             await prisma.$queryRaw`SELECT 1`
             return {status: 'OK', db: 'connected'}
-        } catch {
+        } catch (error) {
+            console.error('Health check error:', error)
             return {status: 'ERROR', db: 'disconnected'}
         }
     }

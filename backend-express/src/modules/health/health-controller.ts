@@ -1,5 +1,5 @@
 import {type Request, type Response} from 'express'
-import { HealthModel } from './health.model.js'
+import { HealthModel } from './health-model.js'
 
 export class HealthController {
     constructor(private healthModel: HealthModel) {}
