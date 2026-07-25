@@ -1,11 +1,11 @@
 import {type Request, type Response} from 'express'
-import { HealthService } from './health.service.js'
+import { HealthModel } from './health.model.js'
 
 export class HealthController {
-    constructor(private healthService: HealthService) {}
+    constructor(private healthModel: HealthModel) {}
 
     check = async (_: Request, res: Response) => {
-        const status = await this.healthService.getStatus()
+        const status = await this.healthModel.getStatus()
         res.json(status)
     }
 }

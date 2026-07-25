@@ -1,8 +1,8 @@
 import {Router} from 'express'
-import { HealthService } from './health.service.js'
+import { HealthModel } from './health.model.js'
 import { HealthController } from './health.controller.js'
 
-const healthService = new HealthService()
+const healthService = new HealthModel()
 const healthController = new HealthController(healthService)
 const router = Router()
 

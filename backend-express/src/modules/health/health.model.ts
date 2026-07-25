@@ -1,6 +1,6 @@
 import {prisma} from '@/config/database.js'
 
-export class HealthService {
+export class HealthModel {
     async getStatus() {
         try {
             await prisma.$queryRaw`SELECT 1`
