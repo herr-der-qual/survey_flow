@@ -34,3 +34,5 @@ export class UserFacade {
         return prisma.user.deleteMany({where: {id}})
     }
 }
+
+export const userFacade = new UserFacade()
