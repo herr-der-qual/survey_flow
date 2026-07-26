@@ -88,3 +88,61 @@ describe('/api/v1/login', () => {
         expect(actual).toEqual(expected);
     });
 })
+
+describe('/api/v1/register', () => {
+    test('should return 201 for valid data', async () => {
+        const app = createApp()
+
+        const {body: actual} = await request(app)
+            .post('/api/v1/register')
+            .send({email: 'test@example.com', password: 'password123'})
+            .expect(201)
+
+        expect(actual).toEqual({message: 'User registered successfully'})
+
+        const createdUser = await userFacade.retrieveByEmail('test@example.com')
+        expect(createdUser).toBeDefined()
+        expect(createdUser?.email).toEqual('test@example.com')
+
+        if (createdUser) {
+            await userFacade.delete({id: createdUser.id})
+        }
+    })
+
+    test('should return 409 for already existing user', async () => {
+        const password = createId()
+        const {app, user} = await setup({password})
+        const {body: actual} = await request(app)
+            .post('/api/v1/register')
+            .send({email: user.email, password: 'newpassword123'})
+            .expect(409)
+
+        expect(actual).toEqual({message: 'User already exists'})
+    })
+
+    test('should return 400 for invalid data', async () => {
+        const app = createApp()
+        const {body: actual} = await request(app)
+            .post('/api/v1/register')
+            .send({})
+            .expect(400)
+
+        expect(actual).toEqual({
+            message: 'Bad Request',
+            errors: [
+                {
+                    code: 'invalid_type',
+                    expected: 'string',
+                    message: 'Invalid input: expected string, received undefined',
+                    path: ['email'],
+                },
+                {
+                    code: 'invalid_type',
+                    expected: 'string',
+                    message: 'Invalid input: expected string, received undefined',
+                    path: ['password'],
+                },
+            ],
+        });
+    })
+})
