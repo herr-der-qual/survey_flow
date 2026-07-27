@@ -4,6 +4,7 @@ import {z} from 'zod';
 import {validateBody} from "@/middleware/validate.js";
 import {userFacade} from "@/modules/user/user-facade.js";
 import {
+    clearJwtCookie,
     generateJwtToken,
     getIsPasswordValid, hashPassword,
     setJwtCookie,
@@ -62,4 +63,10 @@ export async function register(request: Request, response: Response) {
     setJwtCookie(response, token)
 
     response.status(201).json({message: 'User registered successfully'})
+}
+
+export async function logout(request: Request, response: Response) {
+    clearJwtCookie(response)
+
+    response.status(200).json({message: 'Logged out successfully'})
 }

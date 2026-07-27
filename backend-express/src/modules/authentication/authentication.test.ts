@@ -146,3 +146,19 @@ describe('/api/v1/register', () => {
         });
     })
 })
+
+describe('/api/v1/logout', () => {
+    test('should return 200 and clear jwt cookie', async () => {
+        const {app} = await setup();
+
+        const response = await request(app).post('/api/v1/logout').expect(200)
+
+        expect(response.body).toEqual({message: 'Logged out successfully'})
+
+        const cookies = response.headers['set-cookie'] as unknown as string[];
+        expect(cookies).toBeDefined()
+        expect(cookies).toEqual([
+            'jwt=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Strict',
+        ]);
+    })
+});

@@ -35,3 +35,11 @@ export function setJwtCookie(response: Response, token: string) {
         sameSite: 'strict',
     });
 }
+
+export function clearJwtCookie(response: Response) {
+    response.clearCookie('jwt', {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+    });
+}
