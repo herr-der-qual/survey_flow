@@ -3,7 +3,7 @@ import request from 'supertest';
 import {describe, expect, onTestFinished, test} from 'vitest';
 
 import {createApp} from "@/app.js";
-import {createUser} from "@/modules/health/user-factories.js";
+import {createUser} from "@/modules/user/user-factories.js";
 import {userFacade} from "@/modules/user/user-facade.js";
 import {hashPassword} from './utils.js'
 
