@@ -1,7 +1,7 @@
 import 'dotenv/config'
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 
 
 import type {User} from "@prisma/client";
@@ -42,4 +42,25 @@ export function clearJwtCookie(response: Response) {
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'strict',
     });
+}
+
+const isTokenValid = (token: jwt.JwtPayload | string) => {
+    return typeof token === 'object'
+        && token !== null
+        && 'id' in token
+        && 'email' in token;
+}
+
+export function getJwtTokenFromCookie(request: Request) {
+    const token = request.cookies['jwt']
+    if (!token) {
+        throw new Error('No token found.');
+    }
+
+    const decodedToken = jwt.verify(token, process.env.JWT_SECRET_ACCESS as string)
+    if (isTokenValid(decodedToken)) {
+        return decodedToken;
+    }
+
+    throw new Error('Invalid token payload.');
 }
