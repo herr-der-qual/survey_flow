@@ -1,6 +1,6 @@
 import type {Request, Response} from 'express'
 
-import {getJwtTokenFromCookie} from "@/modules/authentication/utils.js";
+import {getJwtTokenFromCookie} from "@/modules/authentication/authentication-utils.js";
 
 export function requireAuthentication(request: Request, response: Response) {
     try {

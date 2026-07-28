@@ -5,7 +5,7 @@ import {
     getIsPasswordValid,
     hashPassword,
     generateJwtToken
-} from './utils.js'
+} from './authentication-utils.js'
 
 describe('getIsPasswordValid() & hashPassword()', () => {
     test('should return hashed password', async () => {

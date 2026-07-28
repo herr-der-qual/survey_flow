@@ -5,7 +5,7 @@ import {describe, expect, onTestFinished, test} from 'vitest';
 import {createApp} from "@/app.js";
 import {createUser} from "@/modules/user/user-factories.js";
 import {userFacade} from "@/modules/user/user-facade.js";
-import {hashPassword} from './utils.js'
+import {hashPassword} from './authentication-utils.js'
 
 async function setup({password = 'password'}: { password?: string } = {}) {
     const app = createApp()

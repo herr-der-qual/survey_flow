@@ -6,7 +6,7 @@ import {createApp} from '@/app.js';
 
 import {
     generateJwtToken,
-} from '@/modules/authentication/utils.js';
+} from '@/modules/authentication/authentication-utils.js';
 import {createUser} from './user-factories.js';
 import {userFacade} from './user-facade.js';
 

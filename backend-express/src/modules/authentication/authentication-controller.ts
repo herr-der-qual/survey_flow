@@ -8,7 +8,7 @@ import {
     generateJwtToken,
     getIsPasswordValid, hashPassword,
     setJwtCookie,
-} from './utils.js'
+} from './authentication-utils.js'
 
 export async function login(request: Request, response: Response) {
     const body = await validateBody(
