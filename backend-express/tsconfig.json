@@ -25,7 +25,9 @@
     "sourceMap": true,
     "strict": true,
     "target": "ES2023",
-    "verbatimModuleSyntax": true
+    "verbatimModuleSyntax": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true
   },
   "include": [
     "src/**/*.ts",

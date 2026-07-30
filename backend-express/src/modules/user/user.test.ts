@@ -1,6 +1,7 @@
+import {createId} from '@paralleldrive/cuid2';
 import type {User} from '@prisma/client';
 import request from 'supertest';
-import {describe, expect, onTestFinished, test} from 'vitest';
+import {beforeEach, describe, expect, test} from 'vitest';
 
 import {createApp} from '@/app.js';
 
@@ -10,41 +11,38 @@ import {
 import {createUser} from './user-factories.js';
 import {userFacade} from './user-facade.js';
 
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+beforeEach(async () => {
+    await userFacade.deleteAll()
+})
 
 async function setup(numberOfProfiles = 1) {
     const app = createApp();
 
     const users: User[] = [];
+    const now = new Date();
     for (let i = 0; i < numberOfProfiles; i += 1) {
+        const createdAt = new Date(now.getTime() + i);
+        const updatedAt = new Date(now.getTime() + i);
+
         const user = await userFacade.save(
-            createUser(),
+            createUser({createdAt, updatedAt}),
         );
         users.push(user);
-        await sleep(100);
     }
 
     const token = generateJwtToken(users[0]!);
 
-    onTestFinished(async () => {
-        try {
-            await Promise.all(
-                users.map(user => userFacade.delete({id: user.id})),
-            );
-        } catch {
-        }
-    });
-
     return {
         app,
         token,
-        users: users.toSorted(
-            (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+        users: users.sort(
+            (a: User, b: User) => b.createdAt.getTime() - a.createdAt.getTime(),
         ),
     };
 }
 
 describe('/api/v1/users', () => {
+
     describe('/', () => {
         describe('GET', () => {
             test('should return 401 for unauthenticated request', async () => {
@@ -92,10 +90,7 @@ describe('/api/v1/users', () => {
 
             test('should return 200 with requested page', async () => {
                 const {app, users, token} = await setup(5);
-                const [third, fourth] = users.slice(2, 4) as [
-                    User,
-                    User,
-                ];
+                const [third, fourth] = users.slice(2, 4) as [User, User,];
 
                 const actual = await request(app)
                     .get('/api/v1/users')
@@ -147,4 +142,199 @@ describe('/api/v1/users', () => {
             });
         });
     });
-});
+
+    describe('/:id', () => {
+        describe('GET', () => {
+            test('should return 401 for unauthenticated request', async () => {
+                const {app, users} = await setup();
+                const [user] = users as [User]
+
+                const {status: actual} = await request(app).get(`/api/v1/users/${user.id}`);
+
+                expect(actual).toEqual(401)
+            })
+
+            test('should return 200 and user', async () => {
+                const {app, users, token} = await setup();
+                const [user] = users as [User]
+
+                const actual = await request(app)
+                    .get(`/api/v1/users/${user.id}`)
+                    .set('Cookie', [`jwt=${token}`])
+                    .expect(200);
+
+                const expected = {
+                    id: user.id,
+                    email: user.email,
+                    name: user.name,
+                    createdAt: user.createdAt.toISOString(),
+                    updatedAt: user.updatedAt.toISOString(),
+                    password: user.password,
+                }
+                expect(actual.body).toEqual(expected);
+            })
+
+            test('should return 404 for non existent id', async () => {
+                const {app, token} = await setup();
+                const nonExistentId = createId();
+                const actual = await request(app)
+                    .get(`/api/v1/users/${nonExistentId}`)
+                    .set('Cookie', [`jwt=${token}`])
+                    .expect(404);
+                const expected = {message: 'Not Found'};
+
+                expect(actual.body).toEqual(expected);
+            })
+        })
+
+        describe('PATCH', () => {
+            test('should return 401 for non authenticated request', async () => {
+                const {app, users} = await setup();
+                const [user] = users as [User]
+                const updates = {name: 'Updated name'}
+
+                await request(app)
+                    .patch(`/api/v1/users/${user.id}`)
+                    .send(updates)
+                    .expect(401)
+            })
+
+            test('should return 200 and updated user for valid data', async () => {
+                const {app, users, token} = await setup();
+                const [user] = users as [User]
+
+                const updates = {name: 'Updated name'}
+                const actual = await request(app)
+                    .patch(`/api/v1/users/${user.id}`)
+                    .set('Cookie', [`jwt=${token}`])
+                    .send(updates)
+                    .expect(200)
+                const expected = {
+                    id: user.id,
+                    email: user.email,
+                    name: updates.name,
+                    createdAt: user.createdAt.toISOString(),
+                    updatedAt: actual.body.updatedAt,
+                    password: user.password,
+                }
+
+                expect(actual.body).toEqual(expected)
+            })
+
+            test('should return 404 for non existent id', async () => {
+                const {app, token} = await setup();
+                const updates = {name: 'Updated name'}
+                const nonExistentId = createId()
+
+                const actual = await request(app)
+                    .patch(`/api/v1/users/${nonExistentId}`)
+                    .set('Cookie', [`jwt=${token}`])
+                    .send(updates)
+                    .expect(404)
+                const expected = {message: 'Not Found'};
+
+                expect(actual.body).toEqual(expected)
+            })
+
+            test('should return 400 for empty data', async () => {
+                const {app, users, token} = await setup();
+                const [user] = users as [User]
+
+                const actual = await request(app)
+                    .patch(`/api/v1/users/${user.id}`)
+                    .set('Cookie', [`jwt=${token}`])
+                    .send({})
+                    .expect(400)
+                const expected = {message: 'No valid fields to update'};
+
+                expect(actual.body).toEqual(expected)
+            })
+
+            test('should return 400 for trying to update id', async () => {
+                const {app, users, token} = await setup()
+                const [user] = users as [User]
+
+                const updates = {id: 'new-id'}
+                const actual = await request(app)
+                    .patch(`/api/v1/users/${user.id}`)
+                    .set('Cookie', [`jwt=${token}`])
+                    .send(updates)
+                    .expect(400)
+                const expected = {
+                    message: 'Bad Request',
+                    errors: [
+                        {
+                            code: 'invalid_type',
+                            expected: 'never',
+                            message: 'Invalid input: expected never, received string',
+                            path: ['id'],
+                        },
+                    ],
+                }
+
+                expect(actual.body).toEqual(expected);
+            })
+
+            test('should return 404 when no id', async () => {
+                const {app, token} = await setup();
+                const updates = {name: 'Updated Name'};
+
+                const actual = await request(app)
+                    .patch('/api/v1/users/')
+                    .set('Cookie', [`jwt=${token}`])
+                    .send(updates);
+                const expected = 404;
+
+                expect(actual.status).toEqual(expected);
+            })
+        })
+
+        describe('DELETE', () => {
+            test('should return 401 for non authenticated user', async () => {
+                const {app, users} = await setup();
+                const [user] = users as [User];
+
+                const {status: actual} = await request(app).delete(
+                    `/api/v1/users/${user.id}`,
+                );
+                const expected = 401;
+
+                expect(actual).toEqual(expected);
+            });
+
+            test('should return 204', async () => {
+                const {app, users, token} = await setup();
+                const [user] = users as [User];
+
+                await request(app)
+                    .delete(`/api/v1/users/${user.id}`)
+                    .set('Cookie', [`jwt=${token}`])
+                    .expect(204);
+            });
+
+            test('should return 404 if user does not exist', async () => {
+                const {app, token} = await setup();
+                const nonExistentId = createId();
+
+                const actual = await request(app)
+                    .delete(`/api/v1/users/${nonExistentId}`)
+                    .set('Cookie', [`jwt=${token}`])
+                    .expect(404);
+                const expected = {message: 'Not Found'};
+
+                expect(actual.body).toEqual(expected);
+            });
+
+            test('should return 404 when no id', async () => {
+                const {app, token} = await setup();
+
+                const actual = await request(app)
+                    .delete('/api/v1/users/')
+                    .set('Cookie', [`jwt=${token}`]);
+                const expected = 404;
+
+                expect(actual.status).toEqual(expected);
+            });
+        });
+    })
+})

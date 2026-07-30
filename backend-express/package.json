@@ -10,7 +10,7 @@
     "dev": "tsx watch src/server.ts",
     "lint": "eslint . --fix",
     "format": "prettier --write .",
-    "test": "vitest",
+    "test": "vitest --no-file-parallelism",
     "test:coverage": "vitest --coverage",
     "type-check": "tsc --noEmit",
     "prisma:setup": "prisma generate && prisma migrate deploy && prisma db push"

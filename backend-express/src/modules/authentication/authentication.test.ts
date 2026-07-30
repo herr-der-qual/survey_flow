@@ -1,11 +1,15 @@
 import {createId} from '@paralleldrive/cuid2';
 import request from 'supertest';
-import {describe, expect, onTestFinished, test} from 'vitest';
+import {describe, expect, beforeEach, test} from 'vitest';
 
 import {createApp} from "@/app.js";
 import {createUser} from "@/modules/user/user-factories.js";
 import {userFacade} from "@/modules/user/user-facade.js";
 import {hashPassword} from './authentication-utils.js'
+
+beforeEach(async () => {
+    await userFacade.deleteAll()
+})
 
 async function setup({password = 'password'}: { password?: string } = {}) {
     const app = createApp()
@@ -13,10 +17,6 @@ async function setup({password = 'password'}: { password?: string } = {}) {
     const user = await userFacade.save(
         createUser({password: await hashPassword(password)})
     )
-
-    onTestFinished(async () => {
-        await userFacade.delete({id: user.id})
-    })
 
     return {app, user}
 }
