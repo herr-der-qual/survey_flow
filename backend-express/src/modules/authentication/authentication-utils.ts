@@ -1,13 +1,20 @@
 import 'dotenv/config'
+import {JWT_ACCESS_TOKEN, JWT_REFRESH_TOKEN} from "@/modules/authentication/authentication-const.js";
+import {createId} from "@paralleldrive/cuid2";
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import type { Request, Response } from 'express';
+import { createHash } from 'crypto';
 
-
-import type {User} from "@prisma/client";
+import type {RefreshToken, User} from "@prisma/client";
+import {token} from "morgan";
 
 export async function hashPassword(password: string) {
     return await bcrypt.hash(password, 10)
+}
+
+export function hashRefreshToken(token: string): string {
+    return createHash('sha256').update(token).digest('hex');
 }
 
 export async function getIsPasswordValid(
@@ -17,7 +24,7 @@ export async function getIsPasswordValid(
     return await bcrypt.compare(password, hashedPassword);
 }
 
-export function generateJwtToken(user: User) {
+export function generateAccessToken(user: User) {
     const tokenPayload = {
         id: user.id,
         email: user.email,
@@ -28,20 +35,42 @@ export function generateJwtToken(user: User) {
     });
 }
 
-export function setJwtCookie(response: Response, token: string) {
-    response.cookie('jwt', token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-    });
+export function generateRefreshToken() {
+    return createId()
 }
 
-export function clearJwtCookie(response: Response) {
-    response.clearCookie('jwt', {
+export function setAccessTokenCookie(response: Response, token: string) {
+    response.cookie(JWT_ACCESS_TOKEN, token, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'strict',
-    });
+        maxAge: 15 * 60 * 1000
+    })
+}
+
+export function setRefreshTokenCookie(response: Response, token: string) {
+    response.cookie(JWT_REFRESH_TOKEN, token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: 7 * 24 * 60 * 60 * 1000
+    })
+}
+
+export function clearAccessTokenCookie(response: Response) {
+    response.clearCookie(JWT_ACCESS_TOKEN, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+    })
+}
+
+export function clearRefreshTokenCookie(response: Response) {
+    response.clearCookie(JWT_REFRESH_TOKEN, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+    })
 }
 
 const isTokenValid = (token: jwt.JwtPayload | string) => {
@@ -51,8 +80,8 @@ const isTokenValid = (token: jwt.JwtPayload | string) => {
         && 'email' in token;
 }
 
-export function getJwtTokenFromCookie(request: Request) {
-    const token = request.cookies['jwt']
+export function getAccessTokenFromCookie(request: Request) {
+    const token = request.cookies[JWT_ACCESS_TOKEN]
     if (!token) {
         throw new Error('No token found.');
     }
@@ -63,4 +92,16 @@ export function getJwtTokenFromCookie(request: Request) {
     }
 
     throw new Error('Invalid token payload.');
+}
+
+export function getRefreshTokenFromCookie(request: Request): string | null {
+    const token = request.cookies[JWT_REFRESH_TOKEN];
+    return token || null;
+}
+
+export function getIsRefreshTokenValid(refreshTokenInstance: RefreshToken) {
+    const isFresh = refreshTokenInstance.expiresAt.getTime() > Date.now()
+    const isNotRevoked = refreshTokenInstance.revokedAt === null
+
+    return isFresh && isNotRevoked
 }

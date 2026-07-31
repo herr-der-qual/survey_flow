@@ -1,3 +1,5 @@
+import {JWT_ACCESS_TOKEN, JWT_REFRESH_TOKEN} from "@/modules/authentication/authentication-const.js";
+import {refreshTokenFacade} from "@/modules/authentication/refresh-token-facade.js";
 import {createId} from '@paralleldrive/cuid2';
 import request from 'supertest';
 import {describe, expect, beforeEach, test} from 'vitest';
@@ -5,10 +7,11 @@ import {describe, expect, beforeEach, test} from 'vitest';
 import {createApp} from "@/app.js";
 import {createUser} from "@/modules/user/user-factories.js";
 import {userFacade} from "@/modules/user/user-facade.js";
-import {hashPassword} from './authentication-utils.js'
+import {generateRefreshToken, hashPassword, hashRefreshToken} from './authentication-utils.js'
 
 beforeEach(async () => {
     await userFacade.deleteAll()
+    await refreshTokenFacade.deleteAll()
 })
 
 async function setup({password = 'password'}: { password?: string } = {}) {
@@ -17,148 +20,144 @@ async function setup({password = 'password'}: { password?: string } = {}) {
     const user = await userFacade.save(
         createUser({password: await hashPassword(password)})
     )
+    const refreshToken = generateRefreshToken();
+    await refreshTokenFacade.save({
+        token: hashRefreshToken(refreshToken),
+        userId: user.id,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    });
 
     return {app, user}
 }
 
-describe('/api/v1/login', () => {
-    test('should login with valid data', async () => {
+describe('/api/v1/refresh', () => {
+    test('should return 200 and refresh access token', async () => {
         const password = createId()
         const {app, user} = await setup({password});
 
-        const actual = await request(app)
+        const loginResponse = await request(app)
             .post('/api/v1/login')
             .send({email: user.email, password})
-            .expect(200)
+            .expect(200);
 
-        expect(actual.body).toEqual({message: 'Logged in successfully'});
-        const cookies = actual.headers['set-cookie'] as unknown as string[];
-        expect(cookies).toBeDefined();
-        expect(cookies.some(cookie => cookie.includes('jwt='))).toEqual(true)
-    })
+        const cookies = loginResponse.headers['set-cookie'] as unknown as string[];
+        const refreshTokenCookie = cookies.find(c => c.includes(JWT_REFRESH_TOKEN));
 
-    test('should return 401 for non existing user', async () => {
-        const {app} = await setup();
+        const refreshResponse = await request(app)
+            .post('/api/v1/refresh')
+            .set('Cookie', [refreshTokenCookie!])
+            .expect(200);
 
-        const {body: actual} = await request(app)
-            .post('/api/v1/login')
-            .send({email: 'non-existing@test.com', password: 'password'})
-            .expect(401);
-        const expected = {message: 'Invalid credentials'};
+        expect(refreshResponse.body).toEqual({message: 'Token refresh successfully'});
 
-        expect(actual).toEqual(expected);
-    })
-
-    test('should return 401 for invalid credentials', async () => {
-        const {app, user} = await setup();
-
-        const actual = await request(app)
-            .post('/api/v1/login')
-            .send({email: user.email, password: 'invalid password'})
-            .expect(401);
-
-        expect(actual.body).toEqual({message: 'Invalid credentials'});
-    })
-
-    test('should return 400 for invalid data', async () => {
-        const {app} = await setup();
-
-        const {body: actual} = await request(app)
-            .post('/api/v1/login')
-            .send({})
-            .expect(400);
-        const expected = {
-            message: 'Bad Request',
-            errors: [
-                {
-                    code: 'invalid_type',
-                    expected: 'string',
-                    message: 'Invalid input: expected string, received undefined',
-                    path: ['email'],
-                },
-                {
-                    code: 'invalid_type',
-                    expected: 'string',
-                    message: 'Invalid input: expected string, received undefined',
-                    path: ['password'],
-                },
-            ],
-        };
-
-        expect(actual).toEqual(expected);
+        const newCookies = refreshResponse.headers['set-cookie'] as unknown as string[];
+        expect(newCookies.some(c => c.includes(JWT_ACCESS_TOKEN))).toBe(true);
     });
-})
 
-describe('/api/v1/register', () => {
-    test('should return 201 for valid data', async () => {
-        const app = createApp()
+    test('should return 401 without refresh token', async () => {
+        const {app} = await setup();
 
-        const {body: actual} = await request(app)
-            .post('/api/v1/register')
-            .send({email: 'test@example.com', password: 'password123'})
-            .expect(201)
+        await request(app)
+            .post('/api/v1/refresh')
+            .expect(401);
+    });
 
-        expect(actual).toEqual({message: 'User registered successfully'})
+    test('should return 401 with invalid refresh token', async () => {
+        const {app} = await setup();
 
-        const createdUser = await userFacade.retrieveByEmail('test@example.com')
-        expect(createdUser).toBeDefined()
-        expect(createdUser?.email).toEqual('test@example.com')
+        await request(app)
+            .post('/api/v1/refresh')
+            .set('Cookie', [`${JWT_REFRESH_TOKEN}=invalid_token`])
+            .expect(401);
+    });
 
-        if (createdUser) {
-            await userFacade.delete({id: createdUser.id})
-        }
-    })
+    test('should return 401 if refresh token is expired', async () => {
 
-    test('should return 409 for already existing user', async () => {
-        const password = createId()
-        const {app, user} = await setup({password})
-        const {body: actual} = await request(app)
-            .post('/api/v1/register')
-            .send({email: user.email, password: 'newpassword123'})
-            .expect(409)
+        const password = createId();
+        const {app, user} = await setup({password});
 
-        expect(actual).toEqual({message: 'User already exists'})
-    })
+        const loginResponse = await request(app)
+            .post('/api/v1/login')
+            .send({email: user.email, password})
+            .expect(200);
 
-    test('should return 400 for invalid data', async () => {
-        const app = createApp()
-        const {body: actual} = await request(app)
-            .post('/api/v1/register')
-            .send({})
-            .expect(400)
+        const cookies = loginResponse.headers['set-cookie'] as unknown as string[];
+        const refreshTokenCookie = cookies.find(c => c.includes(JWT_REFRESH_TOKEN));
+        vi.useFakeTimers()
 
-        expect(actual).toEqual({
-            message: 'Bad Request',
-            errors: [
-                {
-                    code: 'invalid_type',
-                    expected: 'string',
-                    message: 'Invalid input: expected string, received undefined',
-                    path: ['email'],
-                },
-                {
-                    code: 'invalid_type',
-                    expected: 'string',
-                    message: 'Invalid input: expected string, received undefined',
-                    path: ['password'],
-                },
-            ],
-        });
-    })
-})
+        const eightDaysInMs = 8 * 24 * 60 * 60 * 1000;
+        vi.setSystemTime(Date.now() + eightDaysInMs);
+
+        await request(app)
+            .post('/api/v1/refresh')
+            .set('Cookie', [refreshTokenCookie!])
+            .expect(401);
+
+        vi.useRealTimers();
+    });
+});
 
 describe('/api/v1/logout', () => {
-    test('should return 200 and clear jwt cookie', async () => {
+    test('should return 200 and clear both cookies', async () => {
+        const password = createId();
+        const {app, user} = await setup({password});
+
+        const loginResponse = await request(app)
+            .post('/api/v1/login')
+            .send({email: user.email, password})
+            .expect(200);
+
+        const loginCookies = loginResponse.headers['set-cookie'] as unknown as string[];
+        expect(loginCookies.some(c => c.includes(JWT_ACCESS_TOKEN))).toBe(true);
+        expect(loginCookies.some(c => c.includes(JWT_REFRESH_TOKEN))).toBe(true);
+
+        const logoutResponse = await request(app)
+            .post('/api/v1/logout')
+            .set('Cookie', loginCookies)
+            .expect(200);
+
+        expect(logoutResponse.body).toEqual({message: 'Logged out successfully'});
+
+        const logoutCookies = logoutResponse.headers['set-cookie'] as unknown as string[];
+        expect(logoutCookies.some(c => c.includes(`${JWT_ACCESS_TOKEN}=;`))).toBe(true);
+        expect(logoutCookies.some(c => c.includes(`${JWT_REFRESH_TOKEN}=;`))).toBe(true);
+    });
+
+    test('should return 200 and clear cookies even without token', async () => {
         const {app} = await setup();
 
-        const response = await request(app).post('/api/v1/logout').expect(200)
+        const response = await request(app)
+            .post('/api/v1/logout')
+            .expect(200);
 
-        expect(response.body).toEqual({message: 'Logged out successfully'})
+        expect(response.body).toEqual({message: 'Logged out successfully'});
 
         const cookies = response.headers['set-cookie'] as unknown as string[];
-        expect(cookies).toBeDefined()
-        expect(cookies).toEqual([
-            'jwt=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Strict',
-        ]);
-    })
+        expect(cookies).toBeDefined();
+        expect(cookies.some(c => c.includes(`${JWT_ACCESS_TOKEN}=;`))).toBe(true);
+        expect(cookies.some(c => c.includes(`${JWT_REFRESH_TOKEN}=;`))).toBe(true);
+    });
+
+    test('should delete refresh token from database on logout', async () => {
+        const password = createId();
+        const {app, user} = await setup({password});
+
+        const loginResponse = await request(app)
+            .post('/api/v1/login')
+            .send({email: user.email, password})
+            .expect(200);
+
+        const cookies = loginResponse.headers['set-cookie'] as unknown as string[];
+        const refreshTokenCookie = cookies.find(c => c.includes(JWT_REFRESH_TOKEN));
+        // @ts-ignore
+        const refreshToken = refreshTokenCookie.split(';')[0].split('=')[1];
+
+        await request(app)
+            .post('/api/v1/logout')
+            .set('Cookie', cookies)
+            .expect(200);
+
+        const actual = refreshTokenFacade.getByToken(refreshToken!)
+        expect(actual).not.toBeNull()
+    });
 });

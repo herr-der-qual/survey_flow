@@ -1,3 +1,4 @@
+import {JWT_ACCESS_TOKEN} from "@/modules/authentication/authentication-const.js";
 import {createId} from '@paralleldrive/cuid2';
 import type {User} from '@prisma/client';
 import request from 'supertest';
@@ -6,7 +7,7 @@ import {beforeEach, describe, expect, test} from 'vitest';
 import {createApp} from '@/app.js';
 
 import {
-    generateJwtToken,
+    generateAccessToken,
 } from '@/modules/authentication/authentication-utils.js';
 import {createUser} from './user-factories.js';
 import {userFacade} from './user-facade.js';
@@ -30,7 +31,7 @@ async function setup(numberOfProfiles = 1) {
         users.push(user);
     }
 
-    const token = generateJwtToken(users[0]!);
+    const token = generateAccessToken(users[0]!);
 
     return {
         app,
@@ -62,7 +63,7 @@ describe('/api/v1/users', () => {
 
                 const actual = await request(app)
                     .get('/api/v1/users')
-                    .set('Cookie', [`jwt=${token}`])
+                    .set('Cookie', [`${JWT_ACCESS_TOKEN}=${token}`])
                     .query({page: 1, pageSize: 2})
                     .expect(200);
                 const expected = [
@@ -94,7 +95,7 @@ describe('/api/v1/users', () => {
 
                 const actual = await request(app)
                     .get('/api/v1/users')
-                    .set('Cookie', [`jwt=${token}`])
+                    .set('Cookie', [`${JWT_ACCESS_TOKEN}=${token}`])
                     .query({page: 2, pageSize: 2})
                     .expect(200);
                 const expected = [
@@ -126,7 +127,7 @@ describe('/api/v1/users', () => {
 
                 const actual = await request(app)
                     .get('/api/v1/users')
-                    .set('Cookie', [`jwt=${token}`])
+                    .set('Cookie', [`${JWT_ACCESS_TOKEN}=${token}`])
                     .expect(200);
                 const expected = firstTenUsers.map(user => ({
                     id: user.id,
@@ -160,7 +161,7 @@ describe('/api/v1/users', () => {
 
                 const actual = await request(app)
                     .get(`/api/v1/users/${user.id}`)
-                    .set('Cookie', [`jwt=${token}`])
+                    .set('Cookie', [`${JWT_ACCESS_TOKEN}=${token}`])
                     .expect(200);
 
                 const expected = {
@@ -179,7 +180,7 @@ describe('/api/v1/users', () => {
                 const nonExistentId = createId();
                 const actual = await request(app)
                     .get(`/api/v1/users/${nonExistentId}`)
-                    .set('Cookie', [`jwt=${token}`])
+                    .set('Cookie', [`${JWT_ACCESS_TOKEN}=${token}`])
                     .expect(404);
                 const expected = {message: 'Not Found'};
 
@@ -206,7 +207,7 @@ describe('/api/v1/users', () => {
                 const updates = {name: 'Updated name'}
                 const actual = await request(app)
                     .patch(`/api/v1/users/${user.id}`)
-                    .set('Cookie', [`jwt=${token}`])
+                    .set('Cookie', [`${JWT_ACCESS_TOKEN}=${token}`])
                     .send(updates)
                     .expect(200)
                 const expected = {
@@ -228,7 +229,7 @@ describe('/api/v1/users', () => {
 
                 const actual = await request(app)
                     .patch(`/api/v1/users/${nonExistentId}`)
-                    .set('Cookie', [`jwt=${token}`])
+                    .set('Cookie', [`${JWT_ACCESS_TOKEN}=${token}`])
                     .send(updates)
                     .expect(404)
                 const expected = {message: 'Not Found'};
@@ -242,7 +243,7 @@ describe('/api/v1/users', () => {
 
                 const actual = await request(app)
                     .patch(`/api/v1/users/${user.id}`)
-                    .set('Cookie', [`jwt=${token}`])
+                    .set('Cookie', [`${JWT_ACCESS_TOKEN}=${token}`])
                     .send({})
                     .expect(400)
                 const expected = {message: 'No valid fields to update'};
@@ -257,7 +258,7 @@ describe('/api/v1/users', () => {
                 const updates = {id: 'new-id'}
                 const actual = await request(app)
                     .patch(`/api/v1/users/${user.id}`)
-                    .set('Cookie', [`jwt=${token}`])
+                    .set('Cookie', [`${JWT_ACCESS_TOKEN}=${token}`])
                     .send(updates)
                     .expect(400)
                 const expected = {
@@ -281,7 +282,7 @@ describe('/api/v1/users', () => {
 
                 const actual = await request(app)
                     .patch('/api/v1/users/')
-                    .set('Cookie', [`jwt=${token}`])
+                    .set('Cookie', [`${JWT_ACCESS_TOKEN}=${token}`])
                     .send(updates);
                 const expected = 404;
 
@@ -308,7 +309,7 @@ describe('/api/v1/users', () => {
 
                 await request(app)
                     .delete(`/api/v1/users/${user.id}`)
-                    .set('Cookie', [`jwt=${token}`])
+                    .set('Cookie', [`${JWT_ACCESS_TOKEN}=${token}`])
                     .expect(204);
             });
 
@@ -318,7 +319,7 @@ describe('/api/v1/users', () => {
 
                 const actual = await request(app)
                     .delete(`/api/v1/users/${nonExistentId}`)
-                    .set('Cookie', [`jwt=${token}`])
+                    .set('Cookie', [`${JWT_ACCESS_TOKEN}=${token}`])
                     .expect(404);
                 const expected = {message: 'Not Found'};
 
@@ -330,7 +331,7 @@ describe('/api/v1/users', () => {
 
                 const actual = await request(app)
                     .delete('/api/v1/users/')
-                    .set('Cookie', [`jwt=${token}`]);
+                    .set('Cookie', [`${JWT_ACCESS_TOKEN}=${token}`]);
                 const expected = 404;
 
                 expect(actual.status).toEqual(expected);
